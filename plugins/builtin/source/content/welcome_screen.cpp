@@ -329,8 +329,8 @@ namespace hex::plugin::builtin {
                     if (ImGui::MenuItemEx(Lang(unlocalizedProviderName), icon))
                         ImHexApi::Provider::createProvider(unlocalizedProviderName);
                 }
-                ImGuiExt::EndSubWindow();
             }
+            ImGuiExt::EndSubWindow();
             ImGui::PopStyleColor();
         }
 
