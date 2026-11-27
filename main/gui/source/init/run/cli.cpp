@@ -67,9 +67,7 @@ namespace hex::init {
 
         // Load all plugins but don't initialize them
         PluginManager::loadLibraries();
-        for (const auto &dir : paths::Plugins.read()) {
-            PluginManager::load(dir);
-        }
+        PluginManager::load(paths::Plugins.read());
 
         // Process the arguments
         hex::subcommands::processArguments(args);

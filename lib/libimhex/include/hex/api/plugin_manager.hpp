@@ -167,6 +167,7 @@ EXPORT_MODULE namespace hex {
 
         static bool load();
         static bool load(const std::fs::path &pluginFolder);
+        static bool load(const std::vector<std::fs::path> &pluginFolders);
 
         static bool loadLibraries();
         static bool loadLibraries(const std::fs::path &libraryFolder);

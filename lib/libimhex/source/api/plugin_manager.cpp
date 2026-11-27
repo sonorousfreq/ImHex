@@ -283,38 +283,48 @@ namespace hex {
     }
 
 
-    bool PluginManager::load() {
-        bool success = true;
-        for (const auto &loadPath : getPluginLoadPaths())
-            success = PluginManager::load(loadPath) && success;
-
-        return success;
+    static void loadPluginFiles(const std::fs::path &pluginFolder, std::string_view extension, std::list<Plugin> &plugins) {
+        for (const auto &pluginPath : std::fs::directory_iterator(pluginFolder)) {
+            if (pluginPath.is_regular_file() && pluginPath.path().extension() == extension) {
+                if (!PluginManager::isPluginLoaded(pluginPath.path())) {
+                    plugins.emplace_back(pluginPath.path());
+                }
+            }
+        }
     }
 
+    bool PluginManager::load() {
+        return PluginManager::load(getPluginLoadPaths());
+    }
 
     bool PluginManager::load(const std::fs::path &pluginFolder) {
-        if (!wolv::io::fs::exists(pluginFolder))
-            return false;
+        return PluginManager::load(std::vector<std::fs::path>{ pluginFolder });
+    }
 
-        s_pluginPaths->push_back(pluginFolder);
+    bool PluginManager::load(const std::vector<std::fs::path> &pluginFolders) {
+        bool success = true;
+        std::vector<std::fs::path> existingFolders;
+        existingFolders.reserve(pluginFolders.size());
 
-        // Load library plugins first
-        for (auto &pluginPath : std::fs::directory_iterator(pluginFolder)) {
-            if (pluginPath.is_regular_file() && pluginPath.path().extension() == ".hexpluglib") {
-                if (!isPluginLoaded(pluginPath.path())) {
-                    getPluginsMutable().emplace_back(pluginPath.path());
-                }
+        for (const auto &pluginFolder : pluginFolders) {
+            if (!wolv::io::fs::exists(pluginFolder)) {
+                success = false;
+                continue;
             }
+
+            if (std::ranges::find(*s_pluginPaths, pluginFolder) == s_pluginPaths->end())
+                s_pluginPaths->push_back(pluginFolder);
+
+            existingFolders.push_back(pluginFolder);
         }
+
+        // Load library plugins across all folders first so plugins in higher-priority folders can depend on them
+        for (const auto &pluginFolder : existingFolders)
+            loadPluginFiles(pluginFolder, ".hexpluglib", getPluginsMutable());
 
         // Load regular plugins afterward
-        for (auto &pluginPath : std::fs::directory_iterator(pluginFolder)) {
-            if (pluginPath.is_regular_file() && pluginPath.path().extension() == ".hexplug") {
-                if (!isPluginLoaded(pluginPath.path())) {
-                    getPluginsMutable().emplace_back(pluginPath.path());
-                }
-            }
-        }
+        for (const auto &pluginFolder : existingFolders)
+            loadPluginFiles(pluginFolder, ".hexplug", getPluginsMutable());
 
         std::erase_if(getPluginsMutable(), [](const Plugin &plugin) {
             return !plugin.isValid();
@@ -331,7 +341,7 @@ namespace hex {
             }
         });
 
-        return true;
+        return success;
     }
 
     AutoReset<std::vector<uintptr_t>> PluginManager::s_loadedLibraries;
